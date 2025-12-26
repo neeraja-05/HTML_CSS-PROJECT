@@ -1,0 +1,433 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Health Streak — Water & Medicine Reminders</title>
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;600;800&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg1:#0f172a; --card:#0b1220; --glass:#ffffff10;
+    --accent1:#00f0ff; --accent2:#7d5cff; --accent3:#00ff95; --danger:#ff5678;
+    --muted:#9aa7bd;
+  }
+  *{box-sizing:border-box;font-family:'Poppins',sans-serif}
+  body{margin:0;min-height:100vh;background:radial-gradient(1200px 600px at 10% 10%, #07203b 0%, transparent 15%), linear-gradient(135deg,#071730,#0b1220 40%, #08121b 100%);color:#e6f0ff;padding:28px;display:flex;align-items:flex-start;justify-content:center}
+  .wrap{width:100%;max-width:1100px;background:linear-gradient(180deg, rgba(255,255,255,0.03), rgba(255,255,255,0.02));border-radius:18px;padding:22px;box-shadow:0 10px 40px rgba(3,10,20,0.7);display:grid;grid-template-columns:1fr 360px;gap:20px;align-items:start}
+  header{grid-column:1/3;display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}
+  header h1{font-size:20px;margin:0}
+  header p{color:var(--muted);margin:0;font-size:13px}
+  /* Left panel */
+  .panel{background:linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));border-radius:14px;padding:16px;border:1px solid rgba(255,255,255,0.04)}
+  .form{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px}
+  .form input[type="text"]{flex:1;padding:10px;border-radius:10px;border:none;background:#0f172a;color:#e6f0ff}
+  .form input[type="time"]{width:120px;padding:10px;border-radius:10px;border:none;background:#0f172a;color:#e6f0ff}
+  .btn{padding:10px 12px;border-radius:10px;border:none;cursor:pointer;font-weight:600}
+  .btn.add{background:linear-gradient(90deg,var(--accent1),var(--accent3));color:#001;box-shadow:0 8px 30px rgba(0,240,255,0.08)}
+  .btn.ghost{background:transparent;border:1px solid rgba(255,255,255,0.04);color:var(--muted)}
+  .controls{display:flex;gap:8px;align-items:center;margin-bottom:12px}
+  .list{display:flex;flex-direction:column;gap:10px;max-height:56vh;overflow:auto;padding-right:6px}
+  .item{display:flex;justify-content:space-between;align-items:center;padding:12px;border-radius:12px;background:linear-gradient(180deg, rgba(255,255,255,0.015), rgba(255,255,255,0.01));border:1px solid rgba(255,255,255,0.02)}
+  .left{display:flex;gap:12px;align-items:center}
+  .bubble{width:44px;height:44px;border-radius:10px;background:linear-gradient(135deg,#ffffff12,#ffffff06);display:flex;align-items:center;justify-content:center}
+  .task{font-weight:600}
+  .meta{color:var(--muted);font-size:13px}
+  .actions{display:flex;gap:8px;align-items:center}
+  .small{font-size:13px;color:var(--muted)}
+  /* Right column - stats */
+  .stats{position:relative;padding:18px;border-radius:14px;display:flex;flex-direction:column;gap:14px;align-items:center;justify-content:flex-start;text-align:center}
+  .score-circle{width:180px;height:180px;border-radius:50%;display:grid;place-items:center;background:conic-gradient(from 0deg, var(--accent3), var(--accent1));box-shadow:0 10px 30px rgba(0,0,0,0.6);position:relative}
+  .score-inner{width:150px;height:150px;border-radius:50%;background:var(--card);display:grid;place-items:center}
+  .score-inner h2{margin:0;font-size:28px;color:var(--accent3)}
+  .score-inner p{margin:0;color:var(--muted);font-size:12px}
+  .stat-row{display:flex;gap:12px;align-items:center;justify-content:space-between;width:100%}
+  .stat{flex:1;background:linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));padding:12px;border-radius:12px}
+  .streak{font-size:22px;font-weight:800;color:var(--accent2)}
+  .progress-wrap{width:100%}
+  .progress-bar{height:12px;background:rgba(255,255,255,0.06);border-radius:999px;overflow:hidden}
+  .progress-fill{height:100%;width:0%;background:linear-gradient(90deg,var(--accent1),var(--accent3));transition:width 500ms ease}
+  .date-line{color:var(--muted);font-size:13px}
+  /* water + pill animations */
+  .water-svg, .pill-svg{width:80px;height:80px;opacity:0.95}
+  .wave{position:absolute;left:-40px;bottom:-40px;filter:blur(15px);opacity:0.12}
+  .pill-float{position:absolute;right:-20px;top:-20px;transform-origin:center;animation:rotateP 6s linear infinite}
+  @keyframes rotateP{0%{transform:rotate(-8deg) translateY(0)}50%{transform:rotate(6deg) translateY(-10px)}100%{transform:rotate(-8deg) translateY(0)}}
+  /* footer */
+  footer{grid-column:1/3;color:var(--muted);font-size:13px;margin-top:6px;text-align:center}
+  /* responsive */
+  @media(max-width:980px){.wrap{grid-template-columns:1fr;}.stats{order:2}}
+
+</style>
+<audio id="reminderSound" src="https://assets.mixkit.co/sfx/preview/mixkit-alarm-digital-983.mp3" preload="auto"></audio>
+
+<style>
+  /* small toast */
+  #toast {
+    position: fixed;
+    right: 20px;
+    bottom: 20px;
+    background: linear-gradient(90deg,#00fff0,#7d5cff);
+    color: #001;
+    padding: 12px 16px;
+    border-radius: 10px;
+    box-shadow: 0 8px 30px rgba(0,0,0,0.3);
+    display: none;
+    z-index: 9999;
+    font-weight:700;
+  }
+</style>
+</head>
+<body>
+
+<div class="wrap">
+  <header>
+    <div>
+      <h1>HEALTH REMINDER DASHBOARD</h1>
+      <p>Water & Medicine reminders • Streaks • Daily progress • Health score</p>
+    </div>
+    <div class="date-line" id="todayLabel"></div>
+  </header>
+
+  <!-- LEFT: reminders -->
+  <section class="panel">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+      <div style="font-weight:700">Today's Tasks</div>
+      <div class="small">Auto-saved in browser</div>
+    </div>
+
+    <form id="addForm" class="form" onsubmit="return false">
+      <input id="taskInput" type="text" placeholder="Task (e.g., Drink water / Take Vitamin D)" />
+      <input id="timeInput" type="time" />
+      <button class="btn add" id="addBtn">Add</button>
+      <button class="btn ghost" id="tplBtn" title="Save current as daily templates">Save</button>
+    </form>
+
+    <div class="controls">
+      <button class="btn ghost" id="markAll">Mark all done</button>
+      <button class="btn ghost" id="clearToday">Clear today</button>
+      <div style="flex:1"></div>
+      <div class="small" id="summaryText">0 / 0 completed</div>
+    </div>
+
+    <div class="list panel" id="list">
+      <!-- items -->
+    </div>
+  </section>
+
+  <!-- RIGHT: stats -->
+  <aside class="panel stats">
+    <div style="position:relative;width:100%;height:60px">
+      <!-- water wave svg -->
+      <svg class="wave" viewBox="0 0 200 100" preserveAspectRatio="none"><path d="M0,60 C40,90 80,30 120,60 C160,90 200,30 240,60 L240 120 L0 120 Z" fill="#00e6ff"></path></svg>
+      <div class="pill-float">
+        <!-- pill svg -->
+        <svg class="pill-svg" viewBox="0 0 64 64"><rect x="2" y="18" width="60" height="28" rx="14" fill="#ffd0e0"/><path d="M32 2 L58 28" stroke="#fff" stroke-width="4" stroke-linecap="round"/></svg>
+      </div>
+    </div>
+
+    <div class="score-circle" id="scoreCircle">
+      <div class="score-inner">
+        <h2 id="healthScore">0</h2>
+        <p>Health Score</p>
+      </div>
+    </div>
+
+    <div style="width:100%" class="progress-wrap">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin:8px 0">
+        <div class="small">Daily Progress</div>
+        <div class="small" id="percentText">0%</div>
+      </div>
+      <div class="progress-bar"><div class="progress-fill" id="progressFill"></div></div>
+    </div>
+
+    <div class="stat-row" style="width:100%">
+      <div class="stat">
+        <div style="color:var(--muted);font-size:13px">Streak (days)</div>
+        <div class="streak" id="streakCount">0</div>
+      </div>
+      <div class="stat">
+        <div style="color:var(--muted);font-size:13px">Total Tasks</div>
+        <div style="font-weight:700;font-size:22px" id="totalCount">0</div>
+      </div>
+    </div>
+
+    <div style="width:100%;margin-top:6px;color:var(--muted);font-size:13px">
+      Tip: Complete at least <strong>80%</strong> tasks to increase streak. Streak boosts your health score.
+    </div>
+  </aside>
+
+  <footer>
+    Made with ❤️ • Auto-save (localStorage). Use "Save" to persist templates across days.
+  </footer>
+</div>
+
+<script>
+/*
+ Health Reminder Single Page
+ - Templates (recurring reminders) stored in 'hr_templates'
+ - Daily completions stored in 'hr_done_<YYYY-MM-DD>' as array of templateIds
+ - History summary stored in 'hr_history' mapping date -> {done,total}
+ - Streak calculation: consecutive days with percent >= 80
+ - Health Score: 70% daily completion percent + 30% normalized streak (0-30 days)
+*/
+
+const LS_TPL = 'hr_templates';
+const LS_HISTORY = 'hr_history';
+
+function todayKey(d = new Date()){
+  return d.toISOString().slice(0,10); // YYYY-MM-DD
+}
+
+function loadTemplates(){
+  const raw = localStorage.getItem(LS_TPL);
+  if(!raw) return defaultTemplates();
+  try { return JSON.parse(raw); } catch(e){ return defaultTemplates(); }
+}
+
+function saveTemplates(tpls){
+  localStorage.setItem(LS_TPL, JSON.stringify(tpls));
+}
+
+function defaultTemplates(){
+  const t = [
+    {id: idGen(), name:'Drink water (250ml)', time:'08:00'},
+    {id: idGen(), name:'Take morning medicine', time:'09:00'},
+    {id: idGen(), name:'Drink water (250ml)', time:'11:00'},
+    {id: idGen(), name:'Take evening medicine', time:'20:00'}
+  ];
+  saveTemplates(t);
+  return t;
+}
+
+function idGen(){ return 't'+Math.random().toString(36).slice(2,9); }
+
+function saveDailyDone(dateKey, arr){
+  localStorage.setItem('hr_done_'+dateKey, JSON.stringify(arr));
+  // update history
+  const history = loadHistory();
+  history[dateKey] = { done: arr.length, total: getTemplates().length };
+  localStorage.setItem(LS_HISTORY, JSON.stringify(history));
+}
+
+function loadDailyDone(dateKey){
+  const raw = localStorage.getItem('hr_done_'+dateKey);
+  if(!raw) return [];
+  try { return JSON.parse(raw); } catch(e){ return []; }
+}
+
+function loadHistory(){ const raw = localStorage.getItem(LS_HISTORY); return raw ? JSON.parse(raw) : {}; }
+function setHistory(h){ localStorage.setItem(LS_HISTORY, JSON.stringify(h)); }
+
+function getTemplates(){ return window.__tpls = window.__tpls || loadTemplates(); }
+
+function todayUIDate(){
+  const d = new Date();
+  const opt = {weekday:'short', month:'short', day:'numeric'};
+  return d.toLocaleDateString(undefined,opt);
+}
+
+/* UI elements */
+const listEl = document.getElementById('list');
+const taskInput = document.getElementById('taskInput');
+const timeInput = document.getElementById('timeInput');
+const addBtn = document.getElementById('addBtn');
+const tplBtn = document.getElementById('tplBtn');
+const markAllBtn = document.getElementById('markAll');
+const clearTodayBtn = document.getElementById('clearToday');
+const summaryText = document.getElementById('summaryText');
+const progressFill = document.getElementById('progressFill');
+const percentText = document.getElementById('percentText');
+const healthScoreEl = document.getElementById('healthScore');
+const streakCountEl = document.getElementById('streakCount');
+const totalCountEl = document.getElementById('totalCount');
+const todayLabel = document.getElementById('todayLabel');
+const scoreCircle = document.getElementById('scoreCircle');
+
+let currentDateKey = todayKey();
+
+function render(){
+  todayLabel.textContent = todayUIDate();
+  const tpls = getTemplates();
+  const doneIds = loadDailyDone(currentDateKey);
+
+  listEl.innerHTML = '';
+  tpls.forEach(t=>{
+    const done = doneIds.includes(t.id);
+    const li = document.createElement('div'); li.className='item';
+    li.innerHTML = `
+      <div class="left">
+        <div class="bubble">${t.time.split(':')[0]}:${t.time.split(':')[1]}</div>
+        <div>
+          <div class="task">${escapeHtml(t.name)}</div>
+          <div class="meta">${t.time}</div>
+        </div>
+      </div>
+      <div class="actions">
+        <label style="display:flex;align-items:center;gap:8px">
+          <input type="checkbox" class="chk" ${done?'checked':''} data-id="${t.id}" />
+          <span class="small">${done? 'Done' : 'Pending'}</span>
+        </label>
+        <button class="btn ghost" data-del="${t.id}" title="Delete">Delete</button>
+      </div>
+    `;
+    listEl.appendChild(li);
+  });
+
+  // attach events
+  listEl.querySelectorAll('.chk').forEach(chk=>{
+    chk.addEventListener('change', (e)=>{
+      const id = e.target.dataset.id;
+      const done = e.target.checked;
+      toggleDone(id, done);
+    });
+  });
+  listEl.querySelectorAll('[data-del]').forEach(btn=>{
+    btn.addEventListener('click', (e)=>{
+      const id = e.target.dataset.del;
+      deleteTemplate(id);
+    });
+  });
+
+  updateStats();
+}
+
+function updateStats(){
+  const tpls = getTemplates();
+  const total = tpls.length;
+  const doneIds = loadDailyDone(currentDateKey);
+  const done = doneIds.length;
+  const percent = total ? Math.round((done/total)*100) : 0;
+
+  summaryText.textContent = `${done} / ${total} completed`;
+  progressFill.style.width = percent + '%';
+  percentText.textContent = percent + '%';
+  totalCountEl.textContent = total;
+
+  // health score formula:
+  // score = 0.7 * percent + 0.3 * streakNormalized (0-30 days)
+  const streak = calcStreak();
+  const streakNorm = Math.min(streak, 30)/30 * 100;
+  const score = Math.round(0.7 * percent + 0.3 * streakNorm);
+  healthScoreEl.textContent = score;
+  streakCountEl.textContent = streak;
+  // optional visual: rotate conic fill according to score
+  scoreCircle.style.background = `conic-gradient(from -90deg, var(--accent3) ${score*3.6}deg, rgba(255,255,255,0.06) 0deg)`;
+}
+
+function toggleDone(id, done){
+  let arr = loadDailyDone(currentDateKey);
+  if(done && !arr.includes(id)) arr.push(id);
+  if(!done && arr.includes(id)) arr = arr.filter(x=>x!==id);
+  saveDailyDone(currentDateKey, arr);
+  render(); // re-render (updates labels)
+}
+
+function addTemplate(){
+  const name = taskInput.value.trim();
+  const time = timeInput.value;
+  if(!name || !time){ alert('Please enter task name & time'); return; }
+  const tpls = getTemplates();
+  const obj = { id: idGen(), name, time };
+  tpls.push(obj);
+  saveTemplates(tpls);
+  // also add to today's done array as pending by default
+  render();
+  taskInput.value=''; timeInput.value='';
+}
+
+function deleteTemplate(id){
+  if(!confirm('Delete this template?')) return;
+  let tpls = getTemplates();
+  tpls = tpls.filter(t=>t.id!==id);
+  saveTemplates(tpls);
+  // remove from all daily done entries (optional)
+  // remove from history totals by reducing total
+  // For simplicity we'll just save templates and render
+  render();
+}
+
+function markAllDone(){
+  const tpls = getTemplates();
+  const ids = tpls.map(t=>t.id);
+  saveDailyDone(currentDateKey, ids);
+  render();
+}
+
+function clearToday(){
+  if(!confirm('Clear completions for today?')) return;
+  saveDailyDone(currentDateKey, []);
+  render();
+}
+
+// save templates as persistent daily templates (already saved on add/delete). 'tplBtn' also triggers export (duplicate behavior)
+tplBtn.addEventListener('click', ()=>{
+  saveTemplates(getTemplates());
+  tplBtn.textContent = 'Saved ✓';
+  setTimeout(()=> tplBtn.textContent = 'Save', 1200);
+});
+
+addBtn.addEventListener('click', addTemplate);
+markAllBtn.addEventListener('click', markAllDone);
+clearTodayBtn.addEventListener('click', clearToday);
+
+function calcStreak(){
+  const history = loadHistory();
+  const keys = Object.keys(history).sort().reverse(); // latest first
+  // We'll compute from today backwards
+  let streak = 0;
+  let d = new Date();
+  for(let i=0;i<365;i++){
+    const k = todayKey(d);
+    const rec = history[k] || {done:0,total:getTemplates().length};
+    const percent = rec.total ? Math.round((rec.done/rec.total)*100) : 0;
+    if(percent >= 80) streak++;
+    else break;
+    // previous day
+    d.setDate(d.getDate() - 1);
+  }
+  return streak;
+}
+
+// ensure history has today's entry (even if 0)
+function ensureTodayHistory(){
+  const history = loadHistory();
+  if(!history[currentDateKey]) history[currentDateKey] = { done: loadDailyDone(currentDateKey).length, total: getTemplates().length };
+  localStorage.setItem(LS_HISTORY, JSON.stringify(history));
+}
+
+// track daily changes (whenever done toggled, saveDailyDone updates history)
+// initial setup
+(function init(){
+  // create templates if absent
+  getTemplates();
+  // ensure daily history exists
+  ensureTodayHistory();
+  // if no done array, create empty
+  if(!localStorage.getItem('hr_done_'+currentDateKey)) saveDailyDone(currentDateKey, []);
+  // set UI
+  document.getElementById('todayLabel').textContent = todayUIDate();
+  render();
+})();
+
+// helper escape
+function escapeHtml(s){ return s.replace(/[&<>"']/g, (m)=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m])); }
+
+/* Optional: auto-rollover at midnight (simple) */
+setInterval(()=>{
+  const newKey = todayKey();
+  if(newKey !== currentDateKey){
+    // day changed: move to new date
+    currentDateKey = newKey;
+    if(!localStorage.getItem('hr_done_'+currentDateKey)) saveDailyDone(currentDateKey, []);
+    ensureTodayHistory();
+    render();
+  }
+}, 60*1000); // check every minute
+
+/* keyboard shortcuts: Enter to add */
+taskInput.addEventListener('keydown', (e)=>{ if(e.key==='Enter'){ addTemplate(); }});
+timeInput.addEventListener('keydown', (e)=>{ if(e.key==='Enter'){ addTemplate(); }});
+
+</script>
+</body>
+</html>
